@@ -1,0 +1,179 @@
+-- LocalScript: 放置於 StarterPlayer -> StarterPlayerScripts
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local isAutoJumpEnabled = false
+
+-- 1. 建立 ScreenGui 容器
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CustomBgControlPanel"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- 2. 建立選單開啟按鈕
+local togglePanelBtn = Instance.new("TextButton")
+togglePanelBtn.Name = "TogglePanelBtn"
+togglePanelBtn.Size = UDim2.new(0, 100, 0, 36)
+togglePanelBtn.Position = UDim2.new(0.02, 0, 0.2, 0)
+togglePanelBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+togglePanelBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+togglePanelBtn.Text = "選單"
+togglePanelBtn.Font = Enum.Font.SourceSansBold
+togglePanelBtn.TextSize = 16
+togglePanelBtn.Parent = screenGui
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 8)
+btnCorner.Parent = togglePanelBtn
+
+-- 3. 建立主控制面板 (使用 ImageLabel 作為背景)
+local mainPanel = Instance.new("ImageLabel")
+mainPanel.Name = "MainPanel"
+mainPanel.Size = UDim2.new(0, 320, 0, 200)
+mainPanel.Position = UDim2.new(0.35, 0, 0.25, 0)
+mainPanel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+mainPanel.BackgroundTransparency = 0.2 -- 輕微暗化背景，突顯文字與按鈕
+mainPanel.Image = "rbxassetid://YOUR_IMAGE_ID_HERE" -- ⚠️ 替換為您上傳圖片後的 Asset ID
+mainPanel.ScaleType = Enum.ScaleType.Crop -- 確保圖片滿版且不變形
+mainPanel.Visible = true
+mainPanel.Parent = screenGui
+
+local panelCorner = Instance.new("UICorner")
+panelCorner.CornerRadius = UDim.new(0, 12)
+panelCorner.Parent = mainPanel
+
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Color = Color3.fromRGB(255, 255, 255)
+panelStroke.Thickness = 1.5
+panelStroke.Parent = mainPanel
+
+-- 標題列
+local titleBar = Instance.new("TextLabel")
+titleBar.Name = "TitleBar"
+titleBar.Size = UDim2.new(1, 0, 0, 35)
+titleBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+titleBar.BackgroundTransparency = 0.4
+titleBar.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleBar.Text = " 控制面板"
+titleBar.Font = Enum.Font.SourceSansBold
+titleBar.TextSize = 16
+titleBar.TextXAlignment = Enum.TextXAlignment.Left
+titleBar.Parent = mainPanel
+
+local titleCorner = Instance.new("UICorner")
+titleCorner.CornerRadius = UDim.new(0, 12)
+titleCorner.Parent = titleBar
+
+-- 關閉按鈕 (✕)
+local closeBtn = Instance.new("TextButton")
+closeBtn.Name = "CloseBtn"
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -32, 0, 2.5)
+closeBtn.BackgroundTransparency = 1
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Text = "✕"
+closeBtn.Font = Enum.Font.SourceSansBold
+closeBtn.TextSize = 18
+closeBtn.Parent = titleBar
+
+-- 功能按鈕容器
+local container = Instance.new("Frame")
+container.Name = "Container"
+container.Size = UDim2.new(1, -20, 1, -45)
+container.Position = UDim2.new(0, 10, 0, 40)
+container.BackgroundTransparency = 1
+container.Parent = mainPanel
+
+-- 4. 自動跳躍按鈕 (設定半透明，避免遮擋背景人物)
+local jumpBtn = Instance.new("TextButton")
+jumpBtn.Name = "AutoJumpBtn"
+jumpBtn.Size = UDim2.new(1, 0, 0, 40)
+jumpBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+jumpBtn.BackgroundTransparency = 0.3 -- 半透明顯示背景
+jumpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+jumpBtn.Text = "自動跳躍: 關"
+jumpBtn.Font = Enum.Font.SourceSansBold
+jumpBtn.TextSize = 16
+jumpBtn.Parent = container
+
+local jumpCorner = Instance.new("UICorner")
+jumpCorner.CornerRadius = UDim.new(0, 8)
+jumpCorner.Parent = jumpBtn
+
+-- 5. 拖曳功能實作 (支援手機 Touch 與 PC 滑鼠)
+local function applyDrag(targetFrame, handle)
+	handle = handle or targetFrame
+	local dragging, dragStart, startPos
+	
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = targetFrame.Position
+		end
+	end)
+	
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+	
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+end
+
+applyDrag(mainPanel, titleBar)
+applyDrag(togglePanelBtn, togglePanelBtn)
+
+-- 6. 事件綁定
+closeBtn.MouseButton1Click:Connect(function()
+	mainPanel.Visible = false
+end)
+
+togglePanelBtn.MouseButton1Click:Connect(function()
+	mainPanel.Visible = not mainPanel.Visible
+end)
+
+jumpBtn.MouseButton1Click:Connect(function()
+	isAutoJumpEnabled = not isAutoJumpEnabled
+	if isAutoJumpEnabled then
+		jumpBtn.Text = "自動跳躍: 開"
+		TweenService:Create(jumpBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(50, 180, 75)}):Play()
+	else
+		jumpBtn.Text = "自動跳躍: 關"
+		TweenService:Create(jumpBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(200, 50, 50)}):Play()
+	end
+end)
+
+-- 7. 自動跳躍角色控制邏輯
+local function setupCharacter(character)
+	local humanoid = character:WaitForChild("Humanoid")
+	local connection
+	
+	connection = RunService.Stepped:Connect(function()
+		if not humanoid or not humanoid.Parent or humanoid.Health <= 0 then
+			connection:Disconnect()
+			return
+		end
+		
+		if isAutoJumpEnabled then
+			local state = humanoid:GetState()
+			if state ~= Enum.HumanoidStateType.Jumping and state ~= Enum.HumanoidStateType.Freefall then
+				humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+			end
+		end
+	end)
+end
+
+if player.Character then setupCharacter(player.Character) end
+player.CharacterAdded:Connect(setupCharacter)
